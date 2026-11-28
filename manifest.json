@@ -1,0 +1,280 @@
+{
+  "plugin_id": "silo.requests.scryer",
+  "version": "0.2.1",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "presentation": {
+    "display_name": "Scryer Requests",
+    "summary": "Submit Silo movie, series and anime requests to a Scryer media manager.",
+    "description_markdown": "Connects Silo's request system to [Scryer](https://www.scryer.media). Requests are either added straight to a Scryer library (monitored, with an automatic search) or filed in Scryer's own request queue so its request rules and approvals apply. Download progress and availability are reported back to Silo.",
+    "setup_markdown": "Create an API key in Scryer (Settings > your account > API keys) and add a Scryer connection in Silo with the Scryer base URL (for example `https://scryer.example.com`) and that key. Pick the request mode, then optionally the library and quality profile per media type. Use **Test connection** to check the key, libraries and profiles. For 4K, add a second connection to the same Scryer with **This connection handles 4K requests** on and 4K quality profiles.",
+    "homepage_url": "https://www.scryer.media",
+    "source_url": "https://github.com/Fabvero/silo-plugins-requests-scryer",
+    "support_url": "https://github.com/Fabvero/silo-plugins-requests-scryer/issues",
+    "changelog_url": "https://github.com/Fabvero/silo-plugins-requests-scryer/releases",
+    "publisher_name": "Fabvero",
+    "publisher_url": "https://github.com/Fabvero",
+    "license_spdx": "AGPL-3.0-only"
+  },
+  "supported_platforms": [
+    {
+      "os": "linux",
+      "arch": "amd64"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64"
+    },
+    {
+      "os": "darwin",
+      "arch": "arm64"
+    },
+    {
+      "os": "freebsd",
+      "arch": "amd64"
+    },
+    {
+      "os": "freebsd",
+      "arch": "arm64"
+    }
+  ],
+  "global_config_schema": [],
+  "capabilities": [
+    {
+      "type": "request_router.v1",
+      "id": "scryer",
+      "display_name": "Scryer",
+      "description": "Fulfill content requests through a Scryer media manager.",
+      "request_router": {
+        "reports_download_progress": true,
+        "wording": {
+          "step": "Scryer",
+          "queued": {
+            "label": "Searching",
+            "detail": "Scryer takes it from here."
+          },
+          "downloading": {
+            "label": "Downloading",
+            "detail": "Scryer is downloading it."
+          }
+        }
+      },
+      "config_schema": [
+        {
+          "key": "connection",
+          "title": "Scryer",
+          "json_schema": "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\"},\"auto_approve\":{\"type\":\"boolean\"},\"search_on_add\":{\"type\":\"boolean\"},\"is_4k\":{\"type\":\"boolean\"},\"anime_routing\":{\"type\":\"boolean\"},\"series_monitor\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"},\"movie_library_id\":{\"type\":\"string\"},\"series_library_id\":{\"type\":\"string\"},\"anime_library_id\":{\"type\":\"string\"},\"movie_quality_profile_id\":{\"type\":\"string\"},\"series_quality_profile_id\":{\"type\":\"string\"},\"anime_profile_id\":{\"type\":\"string\"}}}",
+          "admin_form": {
+            "submit_label": "Save connection",
+            "fields": [
+              {
+                "key": "mode",
+                "label": "Request mode",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "direct",
+                "description": "Add directly: Silo adds the title to a Scryer library, monitored, and starts a search (like Radarr/Sonarr). Scryer request: Silo files the request in Scryer's own request queue, where Scryer's request rules and approvals apply.",
+                "options": [
+                  {
+                    "value": "direct",
+                    "label": "Add directly to Scryer"
+                  },
+                  {
+                    "value": "request",
+                    "label": "Scryer request (approval queue)"
+                  }
+                ]
+              },
+              {
+                "key": "auto_approve",
+                "label": "Auto-approve requests",
+                "control": "ADMIN_FORM_CONTROL_SWITCH",
+                "default_value": true,
+                "description": "On: the plugin approves each Scryer request right away with the chosen quality profile (the API key needs request approval rights). Off: requests wait in Scryer for an administrator.",
+                "show_when": [
+                  {
+                    "field": "mode",
+                    "equals": [
+                      "request"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "search_on_add",
+                "label": "Search on add",
+                "control": "ADMIN_FORM_CONTROL_SWITCH",
+                "default_value": true,
+                "description": "Start Scryer's automatic search as soon as the title is added. Off: Scryer finds it on its next wanted-items pass.",
+                "show_when": [
+                  {
+                    "field": "mode",
+                    "equals": [
+                      "direct"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "is_4k",
+                "label": "This connection handles 4K requests",
+                "control": "ADMIN_FORM_CONTROL_SWITCH",
+                "default_value": false,
+                "description": "On: this connection takes only 2160p qualities; pick 4K quality profiles (and ideally 4K libraries) below. Off: it takes only non-4K qualities. Add a second connection to the same Scryer for the other tier."
+              },
+              {
+                "key": "anime_routing",
+                "label": "Send anime series to Scryer's Anime facet",
+                "control": "ADMIN_FORM_CONTROL_SWITCH",
+                "default_value": true,
+                "description": "Series that Silo flags as anime go to Scryer's anime library. Off, or when Scryer has no anime library: they are added as regular series."
+              },
+              {
+                "key": "series_monitor",
+                "label": "Episodes to monitor",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "ALL_EPISODES",
+                "description": "Which episodes Scryer monitors for a requested series or anime.",
+                "options": [
+                  {
+                    "value": "ALL_EPISODES",
+                    "label": "All episodes"
+                  },
+                  {
+                    "value": "MISSING_AND_FUTURE_EPISODES",
+                    "label": "Missing and future episodes"
+                  },
+                  {
+                    "value": "FUTURE_EPISODES",
+                    "label": "Future episodes only"
+                  }
+                ]
+              },
+              {
+                "key": "tags",
+                "label": "Tags",
+                "control": "ADMIN_FORM_CONTROL_TEXT",
+                "default_value": "",
+                "placeholder": "silo, requested",
+                "description": "Comma-separated Scryer tags put on titles the plugin adds directly."
+              },
+              {
+                "key": "movie_library_id",
+                "label": "Movie library",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "The Scryer movie library requested movies go to. Silo request routes can override this per rule.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Scryer default"
+                  }
+                ],
+                "dynamic_options": true
+              },
+              {
+                "key": "series_library_id",
+                "label": "Series library",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "The Scryer series library requested series go to.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Scryer default"
+                  }
+                ],
+                "dynamic_options": true
+              },
+              {
+                "key": "anime_library_id",
+                "label": "Anime library",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "The Scryer anime library requested anime series go to.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Scryer default"
+                  }
+                ],
+                "dynamic_options": true
+              },
+              {
+                "key": "movie_quality_profile_id",
+                "label": "Movie quality profile",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "Library default uses the library's own (request) quality profile.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Library default"
+                  }
+                ],
+                "dynamic_options": true
+              },
+              {
+                "key": "series_quality_profile_id",
+                "label": "Series quality profile",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "Library default uses the library's own (request) quality profile.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Library default"
+                  }
+                ],
+                "dynamic_options": true
+              },
+              {
+                "key": "anime_profile_id",
+                "label": "Anime quality profile",
+                "control": "ADMIN_FORM_CONTROL_SELECT",
+                "default_value": "default",
+                "description": "Library default uses the library's own (request) quality profile.",
+                "options": [
+                  {
+                    "value": "default",
+                    "label": "Library default"
+                  }
+                ],
+                "dynamic_options": true
+              }
+            ],
+            "sections": [
+              {
+                "key": "connection",
+                "title": "Scryer",
+                "field_keys": [
+                  "mode",
+                  "auto_approve",
+                  "search_on_add",
+                  "is_4k",
+                  "anime_routing",
+                  "series_monitor",
+                  "tags"
+                ]
+              },
+              {
+                "key": "libraries",
+                "title": "Libraries and quality profiles",
+                "description": "Where each media type goes in Scryer. Leave a field on its default to keep Scryer's choice. In a Silo routing rule, set only the fields for that rule's media type.",
+                "collapsible": true,
+                "collapsed_default": true,
+                "field_keys": [
+                  "movie_library_id",
+                  "series_library_id",
+                  "anime_library_id",
+                  "movie_quality_profile_id",
+                  "series_quality_profile_id",
+                  "anime_profile_id"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

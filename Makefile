@@ -1,0 +1,28 @@
+.PHONY: build test test-live lint clean build-all
+
+BINARY=plugin
+PLATFORMS=linux/amd64 linux/arm64 darwin/arm64 freebsd/amd64 freebsd/arm64
+VERSION ?= $(or $(shell git describe --tags --always 2>/dev/null | sed 's/^v//'),$(shell sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' manifest.json | head -1))
+LDFLAGS=-s -w -X main.version=$(VERSION)
+
+build:
+	go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) .
+
+test-live:
+	go test -count=1 -v -tags live ./internal/scryer -run Live
+
+test:
+	go test ./...
+
+lint:
+	golangci-lint run ./...
+
+clean:
+	rm -f $(BINARY)
+
+build-all:
+	@mkdir -p dist
+	@for platform in $(PLATFORMS); do \
+		GOOS=$${platform%%/*} GOARCH=$${platform##*/} CGO_ENABLED=0 \
+		go build -trimpath -ldflags="$(LDFLAGS)" -o dist/$(BINARY)-$${platform%%/*}-$${platform##*/} .; \
+	done
