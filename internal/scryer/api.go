@@ -205,8 +205,10 @@ func SetTitleMonitored(ctx context.Context, c *Client, titleID string, monitored
 }
 
 // TriggerSearch starts Scryer's automatic search for a title's missing media.
+// Scryer refuses an automatic search that also carries a Wanted filter such
+// as wantedKind, so the input names only the title and the intent.
 func TriggerSearch(ctx context.Context, c *Client, titleID string) error {
-	in := map[string]any{"titleId": titleID, "intent": "AUTOMATIC", "wantedKind": "MISSING"}
+	in := map[string]any{"titleId": titleID, "intent": "AUTOMATIC"}
 	return c.Do(ctx, qSearch, map[string]any{"input": in}, nil)
 }
 
